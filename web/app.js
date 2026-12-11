@@ -189,6 +189,82 @@ function NewSheet({ config, onCreated }) {
 }
 
 // ---------------------------------------------------------------------------
+// Saving files
+//
+// In the iPhone home screen app a link to a file leaves the app on a blank page
+// with no way back. So files are fetched here and handed to the share sheet
+// (Save to Files, AirDrop, WhatsApp...). Browsers that cannot share files get
+// a plain download link.
+
+const shareFiles = (() => {
+  try {
+    return !!navigator.canShare?.({ files: [new File(['x'], 'x.m4a', { type: 'audio/mp4' })] });
+  } catch {
+    return false;
+  }
+})();
+
+/** The file name the server would give, from the job's title. */
+const fileName = (job, ext) => `${(job.title || '').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').trim().slice(0, 120) || 'sheet'}.${ext}`;
+
+function SaveButton({ href, name, type, label, preload = false }) {
+  const [state, setState] = useState('idle'); // idle, loading, ready (loaded, waiting for a tap)
+  const file = useRef(null);
+  const loading = useRef(null);
+
+  const load = () => {
+    loading.current ||= fetch(href)
+      .then((res) => {
+        if (!res.ok) throw new ApiError('unknown', res.status);
+        return res.blob();
+      })
+      .then((blob) => (file.current = new File([blob], name, { type })))
+      .catch((err) => {
+        loading.current = null;
+        throw err;
+      });
+    return loading.current;
+  };
+
+  useEffect(() => {
+    if (preload && shareFiles) load().catch(() => {});
+  }, [preload]);
+
+  if (!shareFiles) {
+    return html`<a class="button ghost small" href=${href} download=${name}><${Icon} d=${icons.down} size=${16} />${label}</a>`;
+  }
+
+  const click = async () => {
+    const waited = !file.current;
+    if (waited) {
+      setState('loading');
+      try {
+        await load();
+      } catch {
+        setState('idle');
+        alert(t('error_network'));
+        return;
+      }
+    }
+    try {
+      await navigator.share({ files: [file.current] });
+      setState('idle');
+    } catch (err) {
+      // Loading took longer than the tap may open the share sheet: one more tap does it.
+      if (err.name === 'NotAllowedError' && waited) setState('ready');
+      else {
+        setState('idle');
+        if (err.name !== 'AbortError') alert(t('error_unknown'));
+      }
+    }
+  };
+
+  return html`<button type="button" class=${state === 'ready' ? 'primary small' : 'ghost small'} disabled=${state === 'loading'} onClick=${click}>
+    <${Icon} d=${icons.down} size=${16} />${state === 'loading' ? t('preparing') : state === 'ready' ? t('tapToSave') : label}
+  </button>`;
+}
+
+// ---------------------------------------------------------------------------
 // Jobs
 
 function Progress({ job, clock }) {
@@ -215,6 +291,8 @@ function Progress({ job, clock }) {
 }
 
 function JobCard({ job, clock, config, onChange }) {
+  const [played, setPlayed] = useState(false);
+  const [editing, setEditing] = useState(false);
   const name = job.title || job.filename || job.url || '...';
   const active = job.status === 'queued' || job.status === 'running';
   const base = `api/jobs/${job.id}`;
@@ -264,15 +342,18 @@ function JobCard({ job, clock, config, onChange }) {
       <a class="button primary" href=${`${base}/pdf`} target="_blank" rel="noopener"><${Icon} d=${icons.pdf} size=${18} />${t('openPdf')}</a>
       ${job.audio &&
       html`<div class="listen">
-        <span>${t('listen')}</span>
-        <audio controls preload="none" src=${`${base}/audio`}></audio>
+        <div class="listen-head">
+          <span>${t('listen')}</span>
+          <${SaveButton} href=${`${base}/audio`} name=${fileName(job, 'm4a')} type="audio/mp4" label=${t('download')} preload=${played} />
+        </div>
+        <audio controls preload="none" src=${`${base}/audio`} onPlay=${() => setPlayed(true)}></audio>
       </div>`}
-      <details class="more">
+      <details class="more" onToggle=${(e) => e.target.open && setEditing(true)}>
         <summary>${t('forEditing')}</summary>
         <p class="muted">${t('editHint')}</p>
         <div class="downloads">
-          <a class="button ghost small" href=${`${base}/musicxml`} target="_blank" rel="noopener"><${Icon} d=${icons.down} size=${16} />${t('musicxml')}</a>
-          <a class="button ghost small" href=${`${base}/midi`} target="_blank" rel="noopener"><${Icon} d=${icons.down} size=${16} />${t('midi')}</a>
+          <${SaveButton} href=${`${base}/musicxml`} name=${fileName(job, 'musicxml')} type="application/vnd.recordare.musicxml+xml" label=${t('musicxml')} preload=${editing} />
+          <${SaveButton} href=${`${base}/midi`} name=${fileName(job, 'mid')} type="audio/midi" label=${t('midi')} preload=${editing} />
         </div>
       </details>
     </div>`}

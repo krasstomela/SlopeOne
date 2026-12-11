@@ -148,11 +148,12 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1
 
 .result { display: grid; gap: 12px; }
 .listen { display: grid; gap: 6px; }
-.listen span { font-weight: 700; font-size: 14px; }
+.listen-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.listen-head span { font-weight: 700; font-size: 14px; }
 .listen audio { width: 100%; height: 44px; }
 .more summary { cursor: pointer; font-weight: 700; font-size: 14px; color: var(--muted); padding: 2px 0; }
 .more[open] summary { margin-bottom: 8px; }
 .more p { font-size: 14px; margin-bottom: 10px; }
 .downloads { display: flex; gap: 8px; }
-.downloads .button { flex: 1; }
+.downloads > * { flex: 1; }
 .failed { display: grid; gap: 8px; justify-items: start; }
