@@ -98,7 +98,7 @@ function NewSheet({ config, onCreated }) {
   const [source, setSource] = useState('link');
   const [url, setUrl] = useState('');
   const [file, setFile] = useState(null);
-  const [mode, setMode] = useState('cover');
+  const [mode, setMode] = useState('melody');
   const [busy, setBusy] = useState(false);
   const [upload, setUpload] = useState(null);
   const [error, setError] = useState('');
@@ -170,6 +170,7 @@ function NewSheet({ config, onCreated }) {
 
     <div class="modes">
       ${[
+        ['melody', t('modeMelody'), t('modeMelodyHint')],
         ['cover', t('modeCover'), t('modeCoverHint')],
         ['transcribe', t('modeTranscribe'), t('modeTranscribeHint')],
       ].map(
@@ -314,7 +315,7 @@ function JobCard({ job, clock, config, onChange }) {
   };
 
   const facts = [
-    job.mode === 'cover' ? t('modeCover') : t('modeTranscribe'),
+    { melody: t('modeMelody'), cover: t('modeCover'), transcribe: t('modeTranscribe') }[job.mode],
     job.status === 'done' && job.pages ? (job.pages === 1 ? t('page') : t('pages', job.pages)) : null,
     job.status === 'done' && job.key ? keyText(job.key) : null,
     job.status === 'done' && job.bpm ? t('bpm', job.bpm) : null,

@@ -8,6 +8,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 UV="$HOME/.local/bin/uv"
 PY=.venv/bin/python
+DATA="${DATA_DIR:-$HOME/.local/share/nota}"
 
 before="$(git rev-parse HEAD)"
 git pull --ff-only --quiet
@@ -18,12 +19,16 @@ if [ "$before" != "$after" ]; then
   if grep -q '^requirements' <<<"$changed"; then
     "$UV" pip install --python "$PY" -q --extra-index-url https://download.pytorch.org/whl/cpu -r requirements.txt
   fi
+  if grep -qE '^(nota/models.py|nota/separate.py|requirements)' <<<"$changed"; then
+    DATA_DIR="$DATA" HF_HOME="${HF_HOME:-$DATA/cache/hf}" "$PY" -m nota.models download >&2 \
+      || echo "model indirilemedi; ilk iş yeniden deneyecek" >&2
+  fi
   if grep -qE '^(nota/|requirements)' <<<"$changed"; then
     echo restart
   fi
 fi
 
-stamp="${DATA_DIR:-$HOME/.local/share/nota}/cache/yt-dlp-updated"
+stamp="$DATA/cache/yt-dlp-updated"
 if [ ! -f "$stamp" ] || [ -n "$(find "$stamp" -mmin +1440)" ]; then
   "$UV" pip install --python "$PY" -q -U "yt-dlp[default]" deno
   mkdir -p "$(dirname "$stamp")"

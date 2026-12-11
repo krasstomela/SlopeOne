@@ -150,3 +150,9 @@ def test_running_jobs_start_over_after_a_restart(tmp_path):
     store.requeue_interrupted()
     again = store.get(job["id"])
     assert (again["status"], again["stage"], again["progress"]) == ("queued", None, None)
+
+
+def test_every_mode_is_accepted(app):
+    for mode in ("melody", "cover", "transcribe"):
+        res = app.post("/api/jobs", data={"mode": mode, "url": "https://www.youtube.com/watch?v=abc"})
+        assert res.status_code == 201 and res.json()["mode"] == mode

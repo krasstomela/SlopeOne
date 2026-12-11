@@ -34,11 +34,11 @@ BEATS = "beats.json"
 AUDIO = "sheet.m4a"
 
 # Seconds of work per second of audio on a 4-core laptop CPU, for the progress bar.
-ESTIMATE = {"transcribe": 0.8, "cover": 0.6}
+ESTIMATE = {"transcribe": 0.8, "cover": 0.6, "melody": 0.25}
 
 SUBTITLES = {
-    "en": {"cover": "Piano cover", "transcribe": "Piano transcription"},
-    "tr": {"cover": "Piyano cover", "transcribe": "Piyano transkripsiyonu"},
+    "en": {"melody": "Melody and chords", "cover": "Piano cover", "transcribe": "Piano transcription"},
+    "tr": {"melody": "Melodi ve akorlar", "cover": "Piyano cover", "transcribe": "Piyano transkripsiyonu"},
 }
 
 
@@ -47,7 +47,7 @@ def emit(**fields) -> None:
 
 
 def run(folder: Path) -> None:
-    from . import audio, fetch, models, notation, render
+    from . import audio, fetch, melody, models, notation, render, separate
 
     settings = config.load()
     job = json.loads((folder / "job.json").read_text())
@@ -69,17 +69,30 @@ def run(folder: Path) -> None:
     seconds = fetch.to_wav(source, wav, max_seconds)
     emit(duration=round(seconds, 1))
 
-    emit(stage=mode, progress=0 if mode == "cover" else None, estimate=round(seconds * ESTIMATE[mode]))
-    if mode == "cover":
-        notes = models.cover(wav, folder / MIDI, job.get("style", 1), lambda f: emit(progress=round(f, 3)))
+    subtitle = SUBTITLES.get(job.get("lang"), SUBTITLES["en"])[mode]
+    if mode == "melody":
+        emit(stage="separate", progress=0)
+        voice, rest, rate = separate.split(wav, settings.cache_dir, lambda f: emit(progress=round(f, 3)))
+        emit(stage="melody", progress=None, estimate=round(seconds * ESTIMATE[mode]))
+        tune = melody.sung_notes(voice, rate)
+        chroma, times = melody.accompaniment_chroma(rest, rate)
+        del voice, rest
+        notes = tune
     else:
-        notes = models.transcribe(wav, folder / MIDI)
+        emit(stage=mode, progress=0 if mode == "cover" else None, estimate=round(seconds * ESTIMATE[mode]))
+        if mode == "cover":
+            notes = models.cover(wav, folder / MIDI, job.get("style", 1), lambda f: emit(progress=round(f, 3)))
+        else:
+            notes = models.transcribe(wav, folder / MIDI)
 
     emit(stage="sheet", progress=None, estimate=None)
     beats = models.detect_beats(wav)
     (folder / BEATS).write_text(json.dumps(beats))
-    subtitle = SUBTITLES.get(job.get("lang"), SUBTITLES["en"])[mode]
-    sheet = notation.arrange(notes, beats, title=title, subtitle=subtitle, beats_per_bar=job.get("meter"))
+    if mode == "melody":
+        sheet = melody.lead_sheet(tune, chroma, times, beats, title=title, subtitle=subtitle)
+        audio.write_midi(sheet, folder / MIDI)
+    else:
+        sheet = notation.arrange(notes, beats, title=title, subtitle=subtitle, beats_per_bar=job.get("meter"))
     notation.write_musicxml(sheet, folder / MUSICXML)
 
     emit(stage="pdf")
@@ -111,6 +124,8 @@ def main(argv: list[str]) -> int:
     except ValueError as err:
         if "no notes" in str(err):
             emit(error="no_notes")
+        elif "no voice" in str(err):
+            emit(error="no_voice")
         else:
             traceback.print_exc()
             emit(error="failed", detail=str(err)[:300])

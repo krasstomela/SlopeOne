@@ -39,10 +39,10 @@ fi
 "$UV" pip install --python .venv/bin/python --extra-index-url https://download.pytorch.org/whl/cpu torch torchaudio
 "$UV" pip install --python .venv/bin/python -r requirements.txt
 
-say "Pop2Piano modeli (cover için, bir kere indirilir)"
+say "Modeller (Pop2Piano ve ses ayırma, bir kere indirilir)"
 mkdir -p "$DATA_DIR"
 chmod 700 "$DATA_DIR"
-HF_HOME="$DATA_DIR/cache/hf" HF_HUB_DISABLE_TELEMETRY=1 .venv/bin/python -m nota.models download
+DATA_DIR="$DATA_DIR" HF_HOME="$DATA_DIR/cache/hf" HF_HUB_DISABLE_TELEMETRY=1 .venv/bin/python -m nota.models download
 
 say "Tailscale adresi"
 TS_NAME="$(tailscale status --json | python3 -c 'import json,sys; print((json.load(sys.stdin)["Self"].get("DNSName") or "").rstrip("."))')"

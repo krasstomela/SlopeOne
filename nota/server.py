@@ -30,7 +30,7 @@ from .jobs import JobStore, Worker
 log = logging.getLogger("nota")
 
 WEB = config.ROOT / "web"
-MODES = ("cover", "transcribe")
+MODES = ("melody", "cover", "transcribe")
 LANGS = ("en", "tr")
 AUDIO_TYPES = re.compile(r"^(audio|video)/")
 DOWNLOADS = {

@@ -24,7 +24,8 @@ Betik şunları yapar:
 1. `ffmpeg`, `libcairo2` ve dinleme için `fluidsynth` ile piyano sesleri (`fluid-soundfont-gm`, ~150 MB) yoksa kurar.
 2. [uv](https://docs.astral.sh/uv/) ile `~/nota/.venv` içine Python 3.12 ortamı kurar. PyTorch'un sadece işlemci
    sürümünü indirir (ekran kartı sürümü birkaç GB daha tutardı). Toplam 2-3 GB yer kaplar.
-3. Pop2Piano modelini bir kere indirir (`~/.local/share/nota/cache/hf`).
+3. Pop2Piano modelini (`~/.local/share/nota/cache/hf`) ve şarkıcının sesini ayıran modeli (~70 MB,
+   `~/.local/share/nota/cache/models`) bir kere indirir.
 4. `/etc/nota.env` ayar dosyasını ve `nota` adlı sistem servisini kurar.
 5. `tailscale serve` ile 8443 portunda HTTPS'i açar.
 

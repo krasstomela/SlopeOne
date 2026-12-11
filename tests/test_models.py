@@ -171,3 +171,58 @@ def test_cover_pipeline_with_a_real_pop2piano(tmp_path, monkeypatch, capsys, tin
     assert done["notes"] > 0 and done["pages"] >= 1
     assert (folder / "sheet.pdf").read_bytes().startswith(b"%PDF")
     assert pretty_midi.PrettyMIDI(str(folder / "performance.mid")).instruments[0].notes
+
+
+def melody_job(tmp_path, monkeypatch, voice):
+    """A melody job whose separation is replaced: `voice(t)` makes the voice,
+    the rest is a C major then an F major chord."""
+    from nota import separate
+
+    sr = 44100
+    monkeypatch.setenv("DATA_DIR", str(tmp_path / "data"))
+    folder = tmp_path / "job"
+    folder.mkdir()
+    t = np.arange(8 * sr) / sr
+    soundfile.write(folder / "upload.wav", np.zeros((len(t), 2), dtype="float32"), sr)
+    (folder / "job.json").write_text(json.dumps({"mode": "melody", "source": "file", "upload": "upload.wav", "filename": "Şarkı.wav", "lang": "tr"}))
+    rest = np.zeros_like(t)
+    for start, chord in ((0, (48, 52, 55)), (4, (53, 57, 60))):
+        span = (t >= start) & (t < start + 4)
+        for p in chord:
+            rest[span] += 0.2 * np.sin(2 * np.pi * 440 * 2 ** ((p - 69) / 12) * t[span])
+
+    def fake_split(wav, cache_dir, progress):
+        progress(0.5)
+        progress(1.0)
+        return np.stack([voice(t)] * 2), np.stack([rest] * 2), sr
+
+    monkeypatch.setattr(separate, "split", fake_split)
+    monkeypatch.setattr(models, "detect_beats", lambda wav: [i * 0.5 for i in range(17)])
+    return folder
+
+
+def test_melody_pipeline(tmp_path, monkeypatch, capsys):
+    def sing(t):  # quarter notes E4 G4 C5 G4 ... at 120 BPM
+        tune = [64, 67, 72, 67] * 4
+        y = np.zeros_like(t)
+        for i, p in enumerate(tune):
+            span = (t >= i * 0.5) & (t < i * 0.5 + 0.45)
+            y[span] = 0.3 * np.sin(2 * np.pi * 440 * 2 ** ((p - 69) / 12) * t[span])
+        return y
+
+    folder = melody_job(tmp_path, monkeypatch, sing)
+    pipeline.run(folder)
+    reports = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
+    assert [r["stage"] for r in reports if "stage" in r] == ["decode", "separate", "melody", "sheet", "pdf", "audio"]
+    done = reports[-1]
+    assert done["done"] and done["bpm"] == 120 and done["key"] == "C major", reports
+    text = (folder / "sheet.musicxml").read_text()
+    assert "<creator type=\"composer\">Melodi ve akorlar</creator>" in text
+    assert text.count("<harmony") == 2  # C, then F
+    assert pretty_midi.PrettyMIDI(str(folder / "performance.mid")).instruments[0].notes
+
+
+def test_melody_pipeline_without_singing(tmp_path, monkeypatch, capsys):
+    folder = melody_job(tmp_path, monkeypatch, np.zeros_like)
+    pipeline.main([str(folder)])
+    assert json.loads(capsys.readouterr().out.splitlines()[-1]) == {"error": "no_voice"}

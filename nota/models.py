@@ -129,10 +129,15 @@ def _notes(midi) -> list[Note]:
 
 
 def download() -> None:
+    """Fetch the models that are not in pip packages, so the first job does not wait."""
+    from . import config, separate
+
     Pop2PianoForConditionalGeneration, Pop2PianoProcessor = _pop2piano()
     Pop2PianoForConditionalGeneration.from_pretrained(POP2PIANO)
     Pop2PianoProcessor.from_pretrained(POP2PIANO)
     print("Pop2Piano ready")
+    separate.download(config.load().cache_dir)
+    print("vocal model ready")
 
 
 if __name__ == "__main__":

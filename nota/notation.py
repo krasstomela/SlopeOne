@@ -19,7 +19,7 @@ can be tested without audio.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Iterable, Sequence
 
 import numpy as np
@@ -85,6 +85,7 @@ class Sheet:
     bars: int
     right: list[Event]
     left: list[Event]
+    chords: list[tuple[int, str]] = field(default_factory=list)  # (unit, name) where a chord symbol goes
 
     @property
     def bar_units(self) -> int:
@@ -246,14 +247,19 @@ def detect_meter(notes: Sequence[GridNote]) -> int:
     return 3 if three > 1.3 and three > 1.2 * four else 4
 
 
+def bar_shift(notes: Sequence[GridNote], beats_per_bar: int) -> int:
+    """Units to subtract so that 0 is the bar line before the first note."""
+    bar = beats_per_bar * UNITS_PER_BEAT
+    phase = bar_phase(notes, beats_per_bar) * UNITS_PER_BEAT
+    first = min(n.start for n in notes)
+    return phase + ((first - phase) // bar) * bar
+
+
 def align_to_bars(notes: Sequence[GridNote], beats_per_bar: int) -> list[GridNote]:
     """Shift the notes so that 0 is the bar line before the first note."""
     if not notes:
         return []
-    bar = beats_per_bar * UNITS_PER_BEAT
-    phase = bar_phase(notes, beats_per_bar) * UNITS_PER_BEAT
-    first = min(n.start for n in notes)
-    shift = phase + ((first - phase) // bar) * bar
+    shift = bar_shift(notes, beats_per_bar)
     return [GridNote(n.pitch, n.start - shift, n.end - shift, n.velocity) for n in notes]
 
 
@@ -499,7 +505,7 @@ def arrange(
 def to_music21(sheet: Sheet):
     """Build a music21 Score (one piano, two staves) from a sheet."""
     from music21 import bar as m21bar
-    from music21 import chord, clef, instrument, key, layout, metadata, meter, note, pitch, stream, tempo, tie
+    from music21 import chord, clef, harmony, instrument, key, layout, metadata, meter, note, pitch, stream, tempo, tie
     from music21.stream import makeNotation
 
     def make_pitch(midi: int) -> "pitch.Pitch":
@@ -529,6 +535,13 @@ def to_music21(sheet: Sheet):
         first.insert(0, meter.TimeSignature(f"{sheet.beats_per_bar}/4"))
         if name == "RH":
             first.insert(0, tempo.MetronomeMark(number=sheet.bpm, referent=note.Note(type="quarter")))
+        else:
+            # Chord symbols go with the left hand, which plays a chord wherever one
+            # starts: Verovio ignores <offset>, so a symbol must sit at a note.
+            # They print between the staves, over the chords they name.
+            for unit, label in sheet.chords:
+                if 0 <= unit < sheet.bars * bar_units:
+                    measures[unit // bar_units].insert((unit % bar_units) / UNITS_PER_BEAT, chord_symbol(label))
         for ev in events:
             pieces = cut(ev.start, ev.length, sheet.beats_per_bar)
             for i, (start, length) in enumerate(pieces):
@@ -556,6 +569,15 @@ def to_music21(sheet: Sheet):
         score.insert(0, part)
     score.insert(0, layout.StaffGroup(staves, symbol="brace", barTogether=True))
     return score
+
+
+def chord_symbol(label: str):
+    """A music21 chord symbol from a name like "F#m" or "Bb"."""
+    from music21 import harmony
+
+    minor = label.endswith("m")
+    root = label[:-1] if minor else label
+    return harmony.ChordSymbol(root=root.replace("b", "-") if len(root) > 1 else root, kind="minor" if minor else "major")
 
 
 def write_musicxml(sheet: Sheet, path) -> None:

@@ -6,6 +6,8 @@ transkun==2.0.1
 # Pinned: Pop2Piano is a legacy model there; 5.x already broke its processor
 # (see models._pop2piano). Test a new version before raising this.
 transformers==5.27.1
+# Runs the vocal separation model (nota/separate.py).
+onnxruntime
 essentia
 librosa
 resampy

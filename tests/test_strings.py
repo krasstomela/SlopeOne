@@ -18,9 +18,9 @@ def test_languages_have_the_same_keys_and_placeholders():
 
 def test_every_error_and_stage_has_text():
     en = load("en")
-    for code in ["bad_url", "url_or_file", "not_audio", "too_long", "too_big", "playlist", "download_failed", "no_notes", "crashed", "failed", "upload_gone", "network"]:
+    for code in ["bad_url", "url_or_file", "not_audio", "too_long", "too_big", "playlist", "download_failed", "no_notes", "no_voice", "crashed", "failed", "upload_gone", "network"]:
         assert f"error_{code}" in en
-    for stage in ["download", "decode", "cover", "transcribe", "sheet", "pdf", "audio"]:
+    for stage in ["download", "decode", "separate", "melody", "cover", "transcribe", "sheet", "pdf", "audio"]:
         assert f"stage_{stage}" in en
 
 
