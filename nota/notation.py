@@ -505,7 +505,7 @@ def arrange(
 def to_music21(sheet: Sheet):
     """Build a music21 Score (one piano, two staves) from a sheet."""
     from music21 import bar as m21bar
-    from music21 import chord, clef, harmony, instrument, key, layout, metadata, meter, note, pitch, stream, tempo, tie
+    from music21 import chord, clef, instrument, key, layout, metadata, meter, note, pitch, stream, tempo, tie
     from music21.stream import makeNotation
 
     def make_pitch(midi: int) -> "pitch.Pitch":
