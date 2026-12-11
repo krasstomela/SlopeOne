@@ -3,9 +3,12 @@
 torch
 torchaudio
 transkun==2.0.1
-transformers>=4.40
+# Pinned: Pop2Piano is a legacy model there; 5.x already broke its processor
+# (see models._pop2piano). Test a new version before raising this.
+transformers==5.27.1
 essentia
 librosa
+resampy
 pretty_midi
 soxr
 soundfile

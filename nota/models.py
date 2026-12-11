@@ -62,9 +62,32 @@ def transcribe(wav: Path, midi_out: Path) -> list[Note]:
 
 
 def _pop2piano():
-    from transformers import Pop2PianoForConditionalGeneration, Pop2PianoProcessor
+    """(model class, processor loader), with two fixes for current libraries:
 
-    return Pop2PianoForConditionalGeneration, Pop2PianoProcessor
+    - `Pop2PianoProcessor.from_pretrained` is broken in transformers 5, so the
+      processor is built from its feature extractor and tokenizer.
+    - The tokenizer can decode a note that ends where it starts; pretty_midi
+      0.2.11+ refuses those, so they are dropped (they were silent anyway).
+    """
+    import numpy as np
+    from transformers import Pop2PianoFeatureExtractor, Pop2PianoForConditionalGeneration, Pop2PianoProcessor, Pop2PianoTokenizer
+
+    class Processor:
+        @staticmethod
+        def from_pretrained(name):
+            tokenizer = Pop2PianoTokenizer.from_pretrained(name)
+            notes_to_midi = tokenizer.notes_to_midi
+
+            def audible_notes_to_midi(notes, beatstep, offset_sec=0.0):
+                notes = np.asarray(notes).reshape(-1, 4)
+                if len(notes):
+                    notes = notes[beatstep[notes[:, 1]] > beatstep[notes[:, 0]]]
+                return notes_to_midi(notes, beatstep, offset_sec=offset_sec)
+
+            tokenizer.notes_to_midi = audible_notes_to_midi
+            return Pop2PianoProcessor(feature_extractor=Pop2PianoFeatureExtractor.from_pretrained(name), tokenizer=tokenizer)
+
+    return Pop2PianoForConditionalGeneration, Processor
 
 
 def cover(wav: Path, midi_out: Path, style: int = 1, progress: Callable[[float], None] = lambda f: None) -> list[Note]:

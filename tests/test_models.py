@@ -118,3 +118,35 @@ def test_transkun_on_a_rendered_piano(tmp_path):
     subprocess.run(["fluidsynth", "-ni", "-r", "44100", "-F", str(tmp_path / "in.wav"), sf2, str(tmp_path / "in.mid")], check=True, capture_output=True)
     notes = models.transcribe(tmp_path / "in.wav", tmp_path / "out.mid")
     assert [n.pitch for n in sorted(notes, key=lambda n: n.start)] == melody
+
+
+def beat_track(seconds=12, bpm=100, sr=44100):
+    """Piano-like tones on every beat, with a lower note on each bar line."""
+    t = np.arange(int(sr * 0.4)) / sr
+    audio = np.zeros(int(seconds * sr), dtype="float32")
+    for i, start in enumerate(np.arange(0.5, seconds - 0.5, 60 / bpm)):
+        freq = 220.0 if i % 4 == 0 else 440.0 * 2 ** ((i % 7) / 12)
+        tone = (np.sin(2 * np.pi * freq * t) * np.exp(-6 * t)).astype("float32")
+        s = int(start * sr)
+        audio[s : s + len(tone)] += 0.5 * tone
+    return np.stack([audio, audio], axis=1)
+
+
+def test_cover_pipeline_with_a_real_pop2piano(tmp_path, monkeypatch, capsys, tiny_pop2piano):
+    """The real transformers loading, features, generation and decoding, on a
+    tiny random model: catches breaking changes in transformers offline."""
+    monkeypatch.setenv("DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setattr(models, "POP2PIANO", str(tiny_pop2piano))
+    folder = tmp_path / "job"
+    folder.mkdir()
+    soundfile.write(folder / "upload.wav", beat_track(), 44100)
+    (folder / "job.json").write_text(json.dumps({"mode": "cover", "source": "file", "upload": "upload.wav", "filename": "beat.wav", "style": 5}))
+    pipeline.run(folder)
+    reports = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
+    assert [r["stage"] for r in reports if "stage" in r] == ["decode", "cover", "sheet", "pdf"]
+    assert [r["progress"] for r in reports if r.get("progress")] [-1] == 1.0
+    done = reports[-1]
+    assert done.get("done"), reports
+    assert done["notes"] > 0 and done["pages"] >= 1
+    assert (folder / "sheet.pdf").read_bytes().startswith(b"%PDF")
+    assert pretty_midi.PrettyMIDI(str(folder / "performance.mid")).instruments[0].notes
