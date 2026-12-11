@@ -1,0 +1,22 @@
+# torch and torchaudio come from the CPU-only index first (deploy/install.sh),
+# so the CUDA packages (several GB) are never downloaded.
+torch
+torchaudio
+transkun==2.0.1
+transformers>=4.40
+essentia
+librosa
+pretty_midi
+soxr
+soundfile
+music21>=9
+verovio>=4
+cairosvg
+pypdf
+fonttools
+brotli
+yt-dlp[default]
+deno
+fastapi
+uvicorn[standard]
+python-multipart

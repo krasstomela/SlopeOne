@@ -1,0 +1,120 @@
+import json
+import os
+
+import numpy as np
+import pretty_midi
+import pytest
+import soundfile
+import torch
+
+from nota import models, pipeline
+from nota.notation import Note
+
+
+class FakeProcessor:
+    """Stands in for Pop2PianoProcessor: 20 two-bar segments."""
+
+    decoded = None
+
+    @classmethod
+    def from_pretrained(cls, name):
+        assert name == models.POP2PIANO
+        return cls()
+
+    def __call__(self, audio, sampling_rate, return_tensors):
+        assert sampling_rate == 44100 and return_tensors == "pt"
+        return {"input_features": torch.zeros(20, 5, 3), "beatsteps": "b", "extrapolated_beatstep": "e"}
+
+    def batch_decode(self, token_ids, feature_extractor_output):
+        FakeProcessor.decoded = token_ids
+        pm = pretty_midi.PrettyMIDI()
+        piano = pretty_midi.Instrument(0)
+        piano.notes.append(pretty_midi.Note(80, 60, 1.0, 1.5))
+        pm.instruments.append(piano)
+        return {"pretty_midi_objects": [pm]}
+
+
+class FakeModel:
+    composers = []
+
+    class generation_config:
+        pad_token_id = 0
+
+    @classmethod
+    def from_pretrained(cls, name):
+        return cls()
+
+    def eval(self):
+        pass
+
+    def generate(self, input_features, composer):
+        FakeModel.composers.append(composer)
+        n = input_features.shape[0]
+        length = 3 + len(FakeModel.composers)  # every batch comes back a different length
+        return torch.full((n, length), len(FakeModel.composers))
+
+
+def test_cover_generates_in_batches_and_pads_them_together(tmp_path, monkeypatch):
+    import librosa
+
+    monkeypatch.setattr(models, "_pop2piano", lambda: (FakeModel, FakeProcessor))
+    monkeypatch.setattr(librosa, "load", lambda path, sr: (np.zeros(sr), sr))
+    FakeModel.composers = []
+    steps = []
+    notes = models.cover(tmp_path / "a.wav", tmp_path / "out.mid", style=7, progress=steps.append)
+    assert FakeModel.composers == ["composer7"] * 3  # 20 segments in batches of 8
+    assert steps == [0.4, 0.8, 1.0]
+    tokens = FakeProcessor.decoded
+    assert tokens.shape == (20, 6)
+    assert tokens[0].tolist() == [1, 1, 1, 1, 0, 0]  # first batch padded at the end
+    assert tokens[-1].tolist() == [3] * 6
+    assert notes == [Note(60, 1.0, 1.5, 80)]
+    assert (tmp_path / "out.mid").exists()
+
+
+def test_pipeline_from_upload_to_pdf(tmp_path, monkeypatch, capsys):
+    """The whole pipeline with the model replaced: decode, sheet, PDF, cleanup."""
+    monkeypatch.setenv("DATA_DIR", str(tmp_path / "data"))
+    folder = tmp_path / "job"
+    folder.mkdir()
+    soundfile.write(folder / "upload.flac", np.zeros((44100 * 3, 2), dtype="float32"), 44100)
+    (folder / "job.json").write_text(json.dumps({"mode": "transcribe", "source": "file", "upload": "upload.flac", "filename": "Benim şarkım 🎵.flac", "meter": 3, "lang": "tr"}))
+
+    beat = 0.5
+    played = [Note(60 + i % 8, i * beat, (i + 1) * beat) for i in range(24)]
+
+    def fake_transcribe(wav, midi_out):
+        assert wav.name == "audio.wav" and soundfile.info(wav).samplerate == 44100
+        midi_out.write_bytes(b"MThd")
+        return played
+
+    monkeypatch.setattr(models, "transcribe", fake_transcribe)
+    monkeypatch.setattr(models, "detect_beats", lambda wav: [i * beat for i in range(30)])
+    pipeline.run(folder)
+    reports = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
+    assert [r["stage"] for r in reports if "stage" in r] == ["decode", "transcribe", "sheet", "pdf"]
+    assert reports[0]["title"] == "Benim şarkım"
+    done = reports[-1]
+    assert done["done"] and done["pages"] == 1 and done["bpm"] == 120 and done["bars"] == 8
+    assert sorted(p.name for p in folder.iterdir()) == ["beats.json", "job.json", "performance.mid", "sheet.musicxml", "sheet.pdf"]
+    assert "<beats>3</beats>" in (folder / "sheet.musicxml").read_text()
+
+
+@pytest.mark.skipif(not os.environ.get("RUN_SLOW"), reason="runs the real Transkun model (about 20 s); set RUN_SLOW=1")
+def test_transkun_on_a_rendered_piano(tmp_path):
+    import shutil
+    import subprocess
+
+    sf2 = "/usr/share/sounds/sf2/FluidR3_GM.sf2"
+    if not shutil.which("fluidsynth") or not os.path.exists(sf2):
+        pytest.skip("needs fluidsynth and FluidR3_GM")
+    pm = pretty_midi.PrettyMIDI()
+    piano = pretty_midi.Instrument(0)
+    melody = [67, 69, 71, 72, 74, 72, 71, 69]
+    for i, p in enumerate(melody):
+        piano.notes.append(pretty_midi.Note(90, p, 0.5 + i * 0.5, 0.95 + i * 0.5))
+    pm.instruments.append(piano)
+    pm.write(str(tmp_path / "in.mid"))
+    subprocess.run(["fluidsynth", "-ni", "-r", "44100", "-F", str(tmp_path / "in.wav"), sf2, str(tmp_path / "in.mid")], check=True, capture_output=True)
+    notes = models.transcribe(tmp_path / "in.wav", tmp_path / "out.mid")
+    assert [n.pitch for n in sorted(notes, key=lambda n: n.start)] == melody

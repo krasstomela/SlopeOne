@@ -1,0 +1,115 @@
+"""One job, start to finish, in its own process:
+
+    python -m nota.pipeline <job folder>
+
+Reads the job's `job.json` (written by the server), writes the results into
+the same folder and reports progress as one JSON object per line on stdout,
+which the server's worker reads:
+
+    {"stage": "cover", "progress": 0.4}
+    {"title": "...", "duration": 212.3}
+    {"done": true, "pages": 6, "key": "G major", "bpm": 96}
+    {"error": "too_long", "detail": "..."}
+
+Running in a separate process keeps the models' memory out of the server
+and lets a job be cancelled by ending the process.
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+import time
+import traceback
+from pathlib import Path
+
+from . import config
+from .fetch import FetchError
+
+# Output files, as the server lists them for download.
+PDF = "sheet.pdf"
+MUSICXML = "sheet.musicxml"
+MIDI = "performance.mid"
+BEATS = "beats.json"
+
+# Seconds of work per second of audio on a 4-core laptop CPU, for the progress bar.
+ESTIMATE = {"transcribe": 0.8, "cover": 0.6}
+
+SUBTITLES = {
+    "en": {"cover": "Piano cover", "transcribe": "Piano transcription"},
+    "tr": {"cover": "Piyano cover", "transcribe": "Piyano transkripsiyonu"},
+}
+
+
+def emit(**fields) -> None:
+    print(json.dumps(fields, ensure_ascii=False), flush=True)
+
+
+def run(folder: Path) -> None:
+    from . import fetch, models, notation, render
+
+    settings = config.load()
+    job = json.loads((folder / "job.json").read_text())
+    max_seconds = settings.max_minutes * 60
+    mode = job["mode"]
+    title = job.get("title") or ""
+
+    if job["source"] == "url":
+        emit(stage="download", progress=0)
+        source, found_title = fetch.download(job["url"], folder, max_seconds, lambda f: emit(progress=round(f, 3)))
+        title = title or found_title
+    else:
+        source = folder / job["upload"]
+        title = title or Path(job.get("filename") or "").stem
+    title = render.printable(title) or "Untitled"
+
+    emit(stage="decode", progress=None, title=title)
+    wav = folder / "audio.wav"
+    seconds = fetch.to_wav(source, wav, max_seconds)
+    emit(duration=round(seconds, 1))
+
+    emit(stage=mode, progress=0 if mode == "cover" else None, estimate=round(seconds * ESTIMATE[mode]))
+    if mode == "cover":
+        notes = models.cover(wav, folder / MIDI, job.get("style", 1), lambda f: emit(progress=round(f, 3)))
+    else:
+        notes = models.transcribe(wav, folder / MIDI)
+
+    emit(stage="sheet", progress=None, estimate=None)
+    beats = models.detect_beats(wav)
+    (folder / BEATS).write_text(json.dumps(beats))
+    subtitle = SUBTITLES.get(job.get("lang"), SUBTITLES["en"])[mode]
+    sheet = notation.arrange(notes, beats, title=title, subtitle=subtitle, beats_per_bar=job.get("meter", 4))
+    notation.write_musicxml(sheet, folder / MUSICXML)
+
+    emit(stage="pdf")
+    pages = render.musicxml_to_pdf(folder / MUSICXML, folder / PDF, settings.cache_dir)
+
+    for leftover in [wav, source]:
+        leftover.unlink(missing_ok=True)
+    emit(done=True, pages=pages, key=sheet.key.name, bpm=sheet.bpm, bars=sheet.bars, notes=len(notes))
+
+
+def main(argv: list[str]) -> int:
+    if len(argv) != 1:
+        print("usage: python -m nota.pipeline <job folder>", file=sys.stderr)
+        return 2
+    started = time.time()
+    try:
+        run(Path(argv[0]))
+    except FetchError as err:
+        emit(error=err.code, detail=str(err) if str(err) != err.code else "")
+    except ValueError as err:
+        if "no notes" in str(err):
+            emit(error="no_notes")
+        else:
+            traceback.print_exc()
+            emit(error="failed", detail=str(err)[:300])
+    except Exception as err:  # noqa: BLE001 - every failure is reported to the job
+        traceback.print_exc()
+        emit(error="failed", detail=f"{type(err).__name__}: {err}"[:300])
+    print(f"job finished in {time.time() - started:.0f}s", file=sys.stderr)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
