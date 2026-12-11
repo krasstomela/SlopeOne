@@ -195,3 +195,57 @@ def test_musicxml_round_trip(tmp_path):
     pitches = [p.nameWithOctave for p in score.flatten().pitches]
     assert "B-4" in pitches and "G2" in pitches
     assert len(score.parts[0].getElementsByClass("Measure")) == 4
+
+
+def waltz(bars=12):
+    """Oom-pah-pah: a deep bass note on beat 1, chords on beats 2 and 3, a long melody note per bar."""
+    notes = []
+    for bar in range(bars):
+        start = bar * 3 * U
+        root = [36, 43, 41, 43][bar % 4]
+        notes.append(GridNote(root, start, start + U))
+        for beat in (1, 2):
+            notes += [GridNote(p, start + beat * U, start + (beat + 1) * U) for p in (root + 16, root + 19, root + 24)]
+        notes.append(GridNote(76 - bar % 3, start, start + 3 * U))
+    return notes
+
+
+def four_four(bars=8):
+    """A pop-like 4/4: bass on beats 1 and 3, eighth-note chords, melody with a long note on beat 3."""
+    notes = []
+    for bar in range(bars):
+        start = bar * 4 * U
+        root = [43, 40, 48, 50][bar % 4]
+        notes += [GridNote(root, start, start + 2 * U), GridNote(root, start + 2 * U, start + 4 * U)]
+        notes += [GridNote(root + 16, start + k * 2, start + k * 2 + 2) for k in range(8)]
+        notes += [GridNote(76, start, start + 6), GridNote(74, start + 6, start + 8), GridNote(72, start + 8, start + 16)]
+    return notes
+
+
+def test_detect_meter():
+    assert notation.detect_meter(waltz()) == 3
+    assert notation.detect_meter(four_four()) == 4
+    # Shifted by an upbeat it is still a waltz.
+    assert notation.detect_meter([GridNote(n.pitch, n.start + U, n.end + U) for n in waltz()]) == 3
+    # Steady quarter notes with nothing to tell bars apart, or too little music: 4/4.
+    assert notation.detect_meter([GridNote(60, b * U, (b + 1) * U) for b in range(48)]) == 4
+    assert notation.detect_meter(waltz(bars=4)) == 4
+
+
+def test_arrange_finds_waltz_time_and_its_bar_lines():
+    beat = 0.45
+    upbeat = [Note(72, 0.0, beat * 0.9)]  # one melody note before the first bar
+    played = upbeat + [Note(n.pitch, beat * (1 + n.start / U), beat * (1 + n.end / U) - 0.02) for n in waltz()]
+    sheet = notation.arrange(played, [i * beat for i in range(-1, 40)], title="Waltz")
+    assert sheet.beats_per_bar == 3
+    # The upbeat is the last beat of the first bar; every later bar starts with the bass note.
+    assert (sheet.right[0].is_rest, sheet.right[0].length, sheet.right[1].pitches) == (True, 2 * U, (72,))
+    bass_starts = [e.start for e in sheet.left if e.pitches and min(e.pitches) < 45]
+    assert all(start % (3 * U) == 0 for start in bass_starts)
+    assert notation.arrange(played, [i * beat for i in range(-1, 40)], title="x", beats_per_bar=4).beats_per_bar == 4
+
+
+def test_arrange_keeps_four_four():
+    beat = 0.5
+    played = [Note(n.pitch, beat * n.start / U, beat * n.end / U - 0.02) for n in four_four()]
+    assert notation.arrange(played, [i * beat for i in range(40)], title="x").beats_per_bar == 4

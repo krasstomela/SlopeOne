@@ -64,16 +64,22 @@ def test_upload_runs_to_done_and_serves_files(app, tmp_path):
     assert pdf.headers["content-disposition"] == "inline; filename*=UTF-8''From%20file.pdf"
     assert app.get(f"/api/jobs/{job['id']}/midi").headers["content-disposition"].startswith("attachment;")
     assert app.get(f"/api/jobs/{job['id']}/musicxml").status_code == 200
+    assert done["audio"] is True and done["meter"] is None
+    sound = app.get(f"/api/jobs/{job['id']}/audio")
+    assert sound.status_code == 200 and sound.headers["content-type"] == "audio/mp4"
+    assert sound.headers["content-disposition"].startswith("inline;")
+    part = app.get(f"/api/jobs/{job['id']}/audio", headers={"Range": "bytes=0-99"})  # what iPhone players ask for
+    assert part.status_code == 206 and len(part.content) == 100
     assert app.get(f"/api/jobs/{job['id']}/log").status_code == 404
     listed = app.get("/api/jobs").json()
     assert [j["id"] for j in listed["jobs"]] == [job["id"]] and listed["now"] > 0
 
 
 def test_link_job(app):
-    res = app.post("/api/jobs", data={"mode": "cover", "url": "https://www.youtube.com/watch?v=abc", "style": "30"})
+    res = app.post("/api/jobs", data={"mode": "cover", "url": "https://www.youtube.com/watch?v=abc", "style": "30", "meter": "3"})
     assert res.status_code == 201
     job = res.json()
-    assert (job["source"], job["url"], job["style"], job["lang"]) == ("url", "https://www.youtube.com/watch?v=abc", 21, "en")
+    assert (job["source"], job["url"], job["style"], job["lang"], job["meter"]) == ("url", "https://www.youtube.com/watch?v=abc", 21, "en", 3)
     wait(app, job["id"])
 
 
@@ -84,6 +90,7 @@ def test_link_job(app):
         ({"mode": "cover"}, None, "url_or_file"),
         ({"mode": "cover", "url": "javascript:alert(1)"}, None, "bad_url"),
         ({"mode": "cover", "url": "https://x.y/z", "meter": "5"}, None, "bad_meter"),
+        ({"mode": "cover", "url": "https://x.y/z", "meter": "2"}, None, "bad_meter"),
         ({"mode": "cover", "url": "https://x.y/z"}, {"file": ("a.wav", b"x", "audio/wav")}, "url_or_file"),
         ({"mode": "cover"}, {"file": ("a.pdf", b"x", "application/pdf")}, "not_audio"),
     ],

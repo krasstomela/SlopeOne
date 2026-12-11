@@ -12,13 +12,6 @@
   "modeCoverHint": "Turns any song into a full piano arrangement.",
   "modeTranscribe": "Piano recording",
   "modeTranscribeHint": "Writes down exactly what a piano plays. Best for piano covers and piano recordings.",
-  "options": "Options",
-  "title": "Title",
-  "titlePlaceholder": "Taken from the video or file",
-  "meter": "Time signature",
-  "style": "Arrangement style",
-  "styleHint": "The cover model learned from 21 arrangers. Try another style if you don't like the first one.",
-  "styleN": "Style {0}",
   "make": "Make sheet music",
   "sending": "Sending...",
   "sheets": "Your sheets",
@@ -30,6 +23,7 @@
   "stage_transcribe": "Listening for notes",
   "stage_sheet": "Writing the sheet",
   "stage_pdf": "Making the PDF",
+  "stage_audio": "Making the recording",
   "starting": "Starting",
   "elapsed": "{0} so far",
   "aboutLeft": "about {0} left",
@@ -37,6 +31,8 @@
   "page": "1 page",
   "bpm": "{0} BPM",
   "openPdf": "Open PDF",
+  "listen": "Listen to the sheet",
+  "forEditing": "For editing in MuseScore",
   "musicxml": "MusicXML",
   "midi": "MIDI",
   "retry": "Try again",
@@ -59,5 +55,5 @@
   "error_network": "Cannot reach the server. Is Tailscale on?",
   "error_unknown": "Something went wrong.",
   "language": "Türkçe",
-  "editHint": "The sheet is made by a computer: open the MusicXML in MuseScore to fix notes."
+  "editHint": "The sheet is written by a computer and can have mistakes. These files open in MuseScore (free, on a computer), where notes can be fixed."
 }

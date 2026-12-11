@@ -37,6 +37,7 @@ DOWNLOADS = {
     "pdf": (pipeline.PDF, "application/pdf", "inline"),
     "musicxml": (pipeline.MUSICXML, "application/vnd.recordare.musicxml+xml", "attachment"),
     "midi": (pipeline.MIDI, "audio/midi", "attachment"),
+    "audio": (pipeline.AUDIO, "audio/mp4", "inline"),
 }
 UPDATE_EVERY = 15 * 60
 
@@ -90,12 +91,12 @@ def create_app(settings: config.Settings | None = None, start_worker: bool = Tru
         file: UploadFile | None = File(None),
         title: str = Form(""),
         style: int = Form(1),
-        meter: int = Form(4),
+        meter: int = Form(0),
         lang: str = Form("en"),
     ):
         if mode not in MODES:
             raise HTTPException(400, "bad_mode")
-        if meter not in (3, 4):
+        if meter not in (0, 3, 4):  # 0: found from the music
             raise HTTPException(400, "bad_meter")
         has_file = file is not None and bool(file.filename)
         if has_file == bool(url.strip()):
@@ -104,7 +105,7 @@ def create_app(settings: config.Settings | None = None, start_worker: bool = Tru
             "mode": mode,
             "title": title.strip()[:200],
             "style": min(max(style, 1), 21),
-            "meter": meter,
+            "meter": meter or None,
             "lang": lang if lang in LANGS else "en",
         }
         if has_file:

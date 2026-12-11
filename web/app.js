@@ -99,9 +99,6 @@ function NewSheet({ config, onCreated }) {
   const [url, setUrl] = useState('');
   const [file, setFile] = useState(null);
   const [mode, setMode] = useState('cover');
-  const [title, setTitle] = useState('');
-  const [meter, setMeter] = useState(4);
-  const [style, setStyle] = useState(1);
   const [busy, setBusy] = useState(false);
   const [upload, setUpload] = useState(null);
   const [error, setError] = useState('');
@@ -120,9 +117,6 @@ function NewSheet({ config, onCreated }) {
     setError('');
     const form = new FormData();
     form.append('mode', mode);
-    form.append('title', title);
-    form.append('meter', String(meter));
-    form.append('style', String(style));
     form.append('lang', lang);
     if (source === 'link') {
       if (!url.trim()) return setError(errorText('url_or_file'));
@@ -137,7 +131,6 @@ function NewSheet({ config, onCreated }) {
       const job = await postForm('jobs', form, (f) => setUpload(f));
       setUrl('');
       setFile(null);
-      setTitle('');
       onCreated(job);
     } catch (err) {
       setError(errorText(err.code, '', config));
@@ -187,29 +180,6 @@ function NewSheet({ config, onCreated }) {
         </label>`,
       )}
     </div>
-
-    <details class="options">
-      <summary>${t('options')}</summary>
-      <label class="field">
-        <span>${t('title')}</span>
-        <input type="text" maxlength="200" placeholder=${t('titlePlaceholder')} value=${title} onInput=${(e) => setTitle(e.target.value)} />
-      </label>
-      <label class="field">
-        <span>${t('meter')}</span>
-        <select value=${meter} onChange=${(e) => setMeter(Number(e.target.value))}>
-          <option value="4">4/4</option>
-          <option value="3">3/4</option>
-        </select>
-      </label>
-      ${mode === 'cover' &&
-      html`<label class="field">
-        <span>${t('style')}</span>
-        <select value=${style} onChange=${(e) => setStyle(Number(e.target.value))}>
-          ${Array.from({ length: config?.styles || 21 }, (_, i) => html`<option value=${i + 1}>${t('styleN', i + 1)}</option>`)}
-        </select>
-        <small>${t('styleHint')}</small>
-      </label>`}
-    </details>
 
     ${error && html`<p class="error" role="alert">${error}</p>`}
     <button type="submit" class="primary" disabled=${busy}>
@@ -290,10 +260,21 @@ function JobCard({ job, clock, config, onChange }) {
       <button class="ghost" onClick=${retry}><${Icon} d=${icons.retry} size=${18} />${t('retry')}</button>
     </div>`}
     ${job.status === 'done' &&
-    html`<div class="downloads">
+    html`<div class="result">
       <a class="button primary" href=${`${base}/pdf`} target="_blank" rel="noopener"><${Icon} d=${icons.pdf} size=${18} />${t('openPdf')}</a>
-      <a class="button ghost" href=${`${base}/musicxml`} download><${Icon} d=${icons.down} size=${18} />${t('musicxml')}</a>
-      <a class="button ghost" href=${`${base}/midi`} download><${Icon} d=${icons.down} size=${18} />${t('midi')}</a>
+      ${job.audio &&
+      html`<div class="listen">
+        <span>${t('listen')}</span>
+        <audio controls preload="none" src=${`${base}/audio`}></audio>
+      </div>`}
+      <details class="more">
+        <summary>${t('forEditing')}</summary>
+        <p class="muted">${t('editHint')}</p>
+        <div class="downloads">
+          <a class="button ghost small" href=${`${base}/musicxml`} target="_blank" rel="noopener"><${Icon} d=${icons.down} size=${16} />${t('musicxml')}</a>
+          <a class="button ghost small" href=${`${base}/midi`} target="_blank" rel="noopener"><${Icon} d=${icons.down} size=${16} />${t('midi')}</a>
+        </div>
+      </details>
     </div>`}
     <div class="when muted">${dateText(job.created)}</div>
   </li>`;
@@ -367,7 +348,6 @@ function App() {
       <ul class="jobs">
         ${(jobs || []).map((job) => html`<${JobCard} key=${job.id} job=${job} clock=${clock} config=${config} onChange=${load} />`)}
       </ul>
-      ${jobs && jobs.some((j) => j.status === 'done') && html`<p class="muted hint">${t('editHint')}</p>`}
     </section>
   </main>`;
 }

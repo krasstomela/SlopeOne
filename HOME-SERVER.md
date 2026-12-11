@@ -21,7 +21,7 @@ cd ~/nota && bash deploy/install.sh
 
 Betik şunları yapar:
 
-1. `ffmpeg` ve `libcairo2` yoksa kurar.
+1. `ffmpeg`, `libcairo2` ve dinleme için `fluidsynth` ile piyano sesleri (`fluid-soundfont-gm`, ~150 MB) yoksa kurar.
 2. [uv](https://docs.astral.sh/uv/) ile `~/nota/.venv` içine Python 3.12 ortamı kurar. PyTorch'un sadece işlemci
    sürümünü indirir (ekran kartı sürümü birkaç GB daha tutardı). Toplam 2-3 GB yer kaplar.
 3. Pop2Piano modelini bir kere indirir (`~/.local/share/nota/cache/hf`).
@@ -36,6 +36,7 @@ Sonunda **adresi** yazar.
 2. Ana ekrandaki **Nota** ikonundan aç. Dili sağ üstteki düğmeden değiştirebilirsin.
 3. YouTube'da şarkıda **Paylaş > Bağlantıyı kopyala**, Nota'da **Yapıştır**, mod seç, **Notayı hazırla**.
 4. Bitince **PDF'i aç**: Safari'nin PDF görüntüleyicisinden **Paylaş > Dosyalar'a kaydet** ya da yazdır.
+   **Notayı dinle** ile notada yazanı piyano sesiyle dinleyebilirsin.
 
 İş sürerken uygulamayı kapatabilirsin; iş sunucuda devam eder.
 

@@ -20,7 +20,7 @@ def test_every_error_and_stage_has_text():
     en = load("en")
     for code in ["bad_url", "url_or_file", "not_audio", "too_long", "too_big", "playlist", "download_failed", "no_notes", "crashed", "failed", "upload_gone", "network"]:
         assert f"error_{code}" in en
-    for stage in ["download", "decode", "cover", "transcribe", "sheet", "pdf"]:
+    for stage in ["download", "decode", "cover", "transcribe", "sheet", "pdf", "audio"]:
         assert f"stage_{stage}" in en
 
 

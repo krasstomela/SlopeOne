@@ -7,14 +7,15 @@ hazır. Ev sunucusunda çalışır, iPhone'da ana ekrana eklenen bir web uygulam
 
 - **İki mod**
   - **Piyano cover:** herhangi bir şarkıyı (vokal, davul, gitar...) dolgun bir piyano aranjmanına çevirir.
-    [Pop2Piano](https://github.com/sweetcocoa/pop2piano) modeliyle; 21 aranjman stili arasından seçilebilir.
+    [Pop2Piano](https://github.com/sweetcocoa/pop2piano) modeliyle.
   - **Piyano kaydı:** kayıt zaten piyanoysa (YouTube'daki piyano cover'ları, piyano performansları) çalınanı birebir
     notaya döker. [Transkun](https://github.com/Yujia-Yan/Skipping-The-Frame-Level) modeliyle.
 - Kaynak: YouTube (ya da yt-dlp'nin tanıdığı başka bir site) linki veya ses/video dosyası (mp3, m4a, wav, flac...)
-- Sonuç: A4 **PDF** (iki porteli piyano notası: sağ el sol anahtarı, sol el fa anahtarı), ayrıca düzenlemek için
-  **MusicXML** (MuseScore'da açılır) ve modelin çaldığı hâliyle **MIDI**
-- Tempo, ton ve ölçü başları sesten bulunur; notalar onaltılık ızgaraya oturtulur, vuruşları gizlemeyecek şekilde bağlanır,
-  tona göre diyez/bemol yazılır
+- Sonuç: A4 **PDF** (iki porteli piyano notası: sağ el sol anahtarı, sol el fa anahtarı) ve uygulamanın içinde
+  **Notayı dinle**: notada yazanı piyano sesiyle çalar. Ayrıca düzenlemek için **MusicXML** (MuseScore'da açılır) ve
+  modelin çaldığı hâliyle **MIDI**
+- Sorulacak bir şey yok: tempo, ton, ölçü (4/4 ya da vals gibi 3/4) ve ölçü başları sesten bulunur; notalar onaltılık
+  ızgaraya oturtulur, vuruşları gizlemeyecek şekilde bağlanır, tona göre diyez/bemol yazılır
 - İşler sırayla çalışır; ilerleme çubuğu ve kalan süre görünür, iş sürerken uygulamayı kapatabilirsin
 - İngilizce (varsayılan) ve Türkçe arayüz, açık ve koyu mod
 
@@ -46,7 +47,8 @@ DATA_DIR=.data .venv/bin/python -m nota.server     # http://127.0.0.1:8788
 .venv/bin/python -m pytest                          # RUN_SLOW=1 ile gerçek Transkun testi de çalışır
 ```
 
-Sistemde `ffmpeg` ve `libcairo2` olmalı.
+Sistemde `ffmpeg` ve `libcairo2` olmalı; dinleme için `fluidsynth` ve `fluid-soundfont-gm` (yoksa sadece
+dinleme düğmesi çıkmaz).
 
 ### Yapı
 
@@ -59,6 +61,7 @@ Sistemde `ffmpeg` ve `libcairo2` olmalı.
 | `nota/models.py` | Transkun, Pop2Piano ve vuruş bulma (Essentia) |
 | `nota/notation.py` | Saniyelerdeki notalardan iki elli piyano partisyonu (ızgara, ölçü, ton, eller, bağlar) ve MusicXML |
 | `nota/render.py` | MusicXML'den PDF (Verovio + cairosvg) |
+| `nota/audio.py` | Notayı dinlemek için ses (FluidSynth + ffmpeg, AAC) |
 | `web/` | Arayüz (Preact + htm, derleme adımı yok), metinler `web/strings/` |
 | `deploy/` | Kurulum (`install.sh`) ve güncelleme (`update.sh`) betikleri |
 | `tests/` | Testler |

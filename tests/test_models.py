@@ -7,7 +7,7 @@ import pytest
 import soundfile
 import torch
 
-from nota import models, pipeline
+from nota import audio, models, pipeline
 from nota.notation import Note
 
 
@@ -92,12 +92,33 @@ def test_pipeline_from_upload_to_pdf(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(models, "detect_beats", lambda wav: [i * beat for i in range(30)])
     pipeline.run(folder)
     reports = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
-    assert [r["stage"] for r in reports if "stage" in r] == ["decode", "transcribe", "sheet", "pdf"]
+    assert [r["stage"] for r in reports if "stage" in r] == ["decode", "transcribe", "sheet", "pdf", "audio"]
     assert reports[0]["title"] == "Benim şarkım"
     done = reports[-1]
     assert done["done"] and done["pages"] == 1 and done["bpm"] == 120 and done["bars"] == 8
-    assert sorted(p.name for p in folder.iterdir()) == ["beats.json", "job.json", "performance.mid", "sheet.musicxml", "sheet.pdf"]
+    assert done["audio"] == audio.available()
+    files = ["beats.json", "job.json", "performance.mid", "sheet.musicxml", "sheet.pdf"]
+    assert sorted(p.name for p in folder.iterdir()) == sorted(files + ["sheet.m4a"] * audio.available())
     assert "<beats>3</beats>" in (folder / "sheet.musicxml").read_text()
+
+
+def test_pipeline_finishes_the_sheet_when_the_player_fails(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("DATA_DIR", str(tmp_path / "data"))
+    folder = tmp_path / "job"
+    folder.mkdir()
+    soundfile.write(folder / "upload.wav", np.zeros((44100, 2), dtype="float32"), 44100)
+    (folder / "job.json").write_text(json.dumps({"mode": "transcribe", "source": "file", "upload": "upload.wav", "filename": "a.wav"}))
+    monkeypatch.setattr(models, "transcribe", lambda wav, midi_out: [Note(60 + i, i * 0.5, i * 0.5 + 0.5) for i in range(8)])
+    monkeypatch.setattr(models, "detect_beats", lambda wav: [i * 0.5 for i in range(12)])
+
+    def broken(sheet, out):
+        raise OSError("no sound card")
+
+    monkeypatch.setattr(audio, "render", broken)
+    pipeline.run(folder)
+    done = [json.loads(line) for line in capsys.readouterr().out.splitlines()][-1]
+    assert done["done"] and done["audio"] is False
+    assert (folder / "sheet.pdf").exists() and not (folder / "sheet.m4a").exists()
 
 
 @pytest.mark.skipif(not os.environ.get("RUN_SLOW"), reason="runs the real Transkun model (about 20 s); set RUN_SLOW=1")
@@ -143,7 +164,7 @@ def test_cover_pipeline_with_a_real_pop2piano(tmp_path, monkeypatch, capsys, tin
     (folder / "job.json").write_text(json.dumps({"mode": "cover", "source": "file", "upload": "upload.wav", "filename": "beat.wav", "style": 5}))
     pipeline.run(folder)
     reports = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
-    assert [r["stage"] for r in reports if "stage" in r] == ["decode", "cover", "sheet", "pdf"]
+    assert [r["stage"] for r in reports if "stage" in r] == ["decode", "cover", "sheet", "pdf", "audio"]
     assert [r["progress"] for r in reports if r.get("progress")] [-1] == 1.0
     done = reports[-1]
     assert done.get("done"), reports

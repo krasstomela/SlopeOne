@@ -126,12 +126,6 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1
 .mode span { color: var(--muted); font-size: 14px; }
 .mode.on { border-color: var(--accent); background: var(--accent-soft); }
 
-.options summary { cursor: pointer; font-weight: 800; color: var(--accent); padding: 4px 0; }
-.options[open] summary { margin-bottom: 10px; }
-.field { display: grid; gap: 6px; margin-bottom: 12px; }
-.field > span { font-weight: 700; font-size: 14px; }
-.field small { color: var(--muted); font-size: 13px; }
-
 .error { color: var(--error); font-weight: 700; }
 .detail { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; margin-top: 4px; }
 
@@ -142,8 +136,7 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1
 .job-title strong { overflow-wrap: anywhere; font-size: 17px; }
 .job-title .muted { font-size: 14px; }
 .when { font-size: 12px; }
-.empty, .hint { font-size: 14px; }
-.hint { margin-top: 14px; }
+.empty { font-size: 14px; }
 
 .progress { display: grid; gap: 8px; }
 .progress-text { display: flex; justify-content: space-between; gap: 12px; font-weight: 700; font-size: 15px; }
@@ -153,7 +146,13 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1
 .bar.busy > div { width: 30%; animation: slide 1.4s ease-in-out infinite; }
 @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
 
-.downloads { display: flex; flex-wrap: wrap; gap: 8px; }
-.downloads .primary { flex: 1 1 100%; }
-.downloads .ghost { flex: 1; }
+.result { display: grid; gap: 12px; }
+.listen { display: grid; gap: 6px; }
+.listen span { font-weight: 700; font-size: 14px; }
+.listen audio { width: 100%; height: 44px; }
+.more summary { cursor: pointer; font-weight: 700; font-size: 14px; color: var(--muted); padding: 2px 0; }
+.more[open] summary { margin-bottom: 8px; }
+.more p { font-size: 14px; margin-bottom: 10px; }
+.downloads { display: flex; gap: 8px; }
+.downloads .button { flex: 1; }
 .failed { display: grid; gap: 8px; justify-items: start; }

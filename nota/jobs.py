@@ -27,7 +27,7 @@ ID_PATTERN = re.compile(r"^[0-9]{8}-[0-9]{6}-[a-z0-9]{4}$")
 ACTIVE = ("queued", "running")
 
 # Fields of a job that the pipeline may report.
-REPORTED = {"stage", "progress", "estimate", "title", "duration", "pages", "key", "bpm", "bars", "notes", "detail"}
+REPORTED = {"stage", "progress", "estimate", "title", "duration", "pages", "key", "bpm", "bars", "notes", "audio", "detail"}
 
 
 def now() -> str:

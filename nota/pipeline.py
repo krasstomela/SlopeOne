@@ -8,7 +8,7 @@ which the server's worker reads:
 
     {"stage": "cover", "progress": 0.4}
     {"title": "...", "duration": 212.3}
-    {"done": true, "pages": 6, "key": "G major", "bpm": 96}
+    {"done": true, "pages": 6, "key": "G major", "bpm": 96, "audio": true}
     {"error": "too_long", "detail": "..."}
 
 Running in a separate process keeps the models' memory out of the server
@@ -31,6 +31,7 @@ PDF = "sheet.pdf"
 MUSICXML = "sheet.musicxml"
 MIDI = "performance.mid"
 BEATS = "beats.json"
+AUDIO = "sheet.m4a"
 
 # Seconds of work per second of audio on a 4-core laptop CPU, for the progress bar.
 ESTIMATE = {"transcribe": 0.8, "cover": 0.6}
@@ -46,7 +47,7 @@ def emit(**fields) -> None:
 
 
 def run(folder: Path) -> None:
-    from . import fetch, models, notation, render
+    from . import audio, fetch, models, notation, render
 
     settings = config.load()
     job = json.loads((folder / "job.json").read_text())
@@ -78,15 +79,24 @@ def run(folder: Path) -> None:
     beats = models.detect_beats(wav)
     (folder / BEATS).write_text(json.dumps(beats))
     subtitle = SUBTITLES.get(job.get("lang"), SUBTITLES["en"])[mode]
-    sheet = notation.arrange(notes, beats, title=title, subtitle=subtitle, beats_per_bar=job.get("meter", 4))
+    sheet = notation.arrange(notes, beats, title=title, subtitle=subtitle, beats_per_bar=job.get("meter"))
     notation.write_musicxml(sheet, folder / MUSICXML)
 
     emit(stage="pdf")
     pages = render.musicxml_to_pdf(folder / MUSICXML, folder / PDF, settings.cache_dir)
 
+    emit(stage="audio")
+    try:
+        playable = audio.render(sheet, folder / AUDIO)
+    except Exception:  # noqa: BLE001 - the sheet is done; only the player is missing
+        traceback.print_exc()
+        playable = False
+    if not playable:
+        print("no audio: install fluidsynth and fluid-soundfont-gm", file=sys.stderr)
+
     for leftover in [wav, source]:
         leftover.unlink(missing_ok=True)
-    emit(done=True, pages=pages, key=sheet.key.name, bpm=sheet.bpm, bars=sheet.bars, notes=len(notes))
+    emit(done=True, pages=pages, key=sheet.key.name, bpm=sheet.bpm, bars=sheet.bars, notes=len(notes), audio=playable)
 
 
 def main(argv: list[str]) -> int:

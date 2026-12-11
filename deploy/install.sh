@@ -21,7 +21,7 @@ if [ "$(id -u)" -eq 0 ]; then sudo() { "$@"; }; fi
 
 say "Sistem paketleri (ffmpeg, cairo)"
 sudo apt-get update -qq
-sudo apt-get install -y -qq git curl ffmpeg libcairo2 fontconfig >/dev/null
+sudo apt-get install -y -qq git curl ffmpeg libcairo2 fontconfig fluidsynth fluid-soundfont-gm >/dev/null
 echo "Tamam."
 
 say "uv (Python ve paket kurucusu)"
